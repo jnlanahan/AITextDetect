@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "AI Text Detective",
+  "version": "1.0.0",
+  "description": "Subtly detects and highlights AI-generated text on web pages",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["styles.css"],
+      "run_at": "document_end"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "AI Text Detective"
+  }
+}
