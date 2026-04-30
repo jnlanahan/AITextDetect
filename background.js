@@ -1,108 +1,110 @@
-// Background Service Worker for AI Text Detection
-// Uses secure backend proxy to avoid exposing API keys in browser
+// AI Text Detective — background service worker
+//
+// In MV3 the worker can be torn down and respawned at any time, so message
+// listeners MUST be registered at the top level (not inside an async init).
 
-class AIDetectionService {
-  constructor() {
-    this.backendUrl = 'http://127.0.0.1:3000/api';
-    this.cache = new Map();
-    this.init();
+const BACKEND_URL = 'http://127.0.0.1:3000/api';
+const CACHE_TTL_MS = 30 * 60 * 1000;
+const cache = new Map();
+
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.action === 'detectAI') {
+    handleDetectAI(message.text, message.sensitivity)
+      .then(sendResponse)
+      .catch((err) => sendResponse({ error: err.message || String(err) }));
+    return true;
   }
 
-  async init() {
-    // Listen for messages from content scripts
-    chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-      if (request.action === 'detectAI') {
-        this.handleAIDetection(request.text, request.sensitivity)
-          .then(sendResponse)
-          .catch(error => {
-            console.error('AI detection error:', error);
-            sendResponse({ error: error.message });
-          });
-        return true; // Will respond asynchronously
-      }
-    });
+  if (message?.action === 'testConnection') {
+    testConnection()
+      .then(sendResponse)
+      .catch((err) => sendResponse({ ok: false, error: err.message || String(err) }));
+    return true;
   }
 
-  async getExtensionSecret() {
-    try {
-      const result = await chrome.storage.sync.get(['backendSecret']);
-      return result.backendSecret;
-    } catch (error) {
-      console.error('Failed to get backend secret:', error);
-      return null;
-    }
+  if (message?.action === 'scanStatus') {
+    // Forward content-script status pings to whoever is listening (the popup).
+    // Best-effort — no response needed.
+    return false;
+  }
+});
+
+async function handleDetectAI(text, sensitivity = 'medium') {
+  if (typeof text !== 'string' || text.trim().length < 50) {
+    return { isAI: false, confidence: 0, reasoning: 'Text too short for analysis.' };
   }
 
-  async handleAIDetection(text, sensitivity = 'medium') {
-    // Check cache first
-    const cacheKey = this.generateCacheKey(text, sensitivity);
-    if (this.cache.has(cacheKey)) {
-      return this.cache.get(cacheKey);
-    }
-
-    try {
-      const result = await this.detectAIText(text, sensitivity);
-      
-      // Cache successful results for 30 minutes
-      if (!result.error) {
-        this.cache.set(cacheKey, result);
-        setTimeout(() => this.cache.delete(cacheKey), 1800000);
-      }
-      
-      return result;
-    } catch (error) {
-      console.error('AI detection failed:', error);
-      return { isAI: false, confidence: 0, error: error.message };
-    }
+  const key = await hashKey(`${sensitivity}|${text.slice(0, 1000)}`);
+  const cached = cache.get(key);
+  if (cached && cached.expires > Date.now()) {
+    return cached.value;
   }
 
-  async detectAIText(text, sensitivity) {
-    // Validate text length
-    if (!text || text.length < 50) {
-      return { isAI: false, confidence: 0, reasoning: 'Text too short for analysis' };
-    }
+  const secret = await getSecret();
+  if (!secret) {
+    return { error: 'Backend secret not configured. Open the extension popup and paste the secret printed by the server.' };
+  }
 
-    // Get the secret from storage
-    const secret = await this.getExtensionSecret();
-    if (!secret) {
-      return { isAI: false, confidence: 0, error: 'Backend secret not configured. Please set it in the extension popup.' };
-    }
-
-    const response = await fetch(`${this.backendUrl}/detect-ai`, {
+  let response;
+  try {
+    response = await fetch(`${BACKEND_URL}/detect-ai`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'X-Extension-Auth': secret
       },
-      body: JSON.stringify({
-        text: text,
-        sensitivity: sensitivity
-      })
+      body: JSON.stringify({ text, sensitivity })
     });
-
-    if (!response.ok) {
-      if (response.status === 429) {
-        throw new Error('Rate limit exceeded. Please wait before making more requests.');
-      }
-      throw new Error(`Backend request failed: ${response.status}`);
-    }
-
-    const result = await response.json();
-    return result;
+  } catch (err) {
+    return { error: `Cannot reach backend at ${BACKEND_URL}. Is the server running? (${err.message})` };
   }
 
-  generateCacheKey(text, sensitivity) {
-    // Include sensitivity in cache key to handle sensitivity changes
-    let hash = 0;
-    const input = text.substring(0, 500) + sensitivity;
-    for (let i = 0; i < input.length; i++) {
-      const char = input.charCodeAt(i);
-      hash = ((hash << 5) - hash) + char;
-      hash = hash & hash; // Convert to 32bit integer
-    }
-    return hash.toString();
+  if (response.status === 401) {
+    return { error: 'Backend rejected the secret. Re-paste it in the extension popup.' };
   }
+  if (response.status === 429) {
+    return { error: 'Backend rate limit hit. Slow down and try again.' };
+  }
+  if (!response.ok) {
+    let detail = `HTTP ${response.status}`;
+    try {
+      const body = await response.json();
+      if (body?.error) detail = body.error;
+    } catch (_) { /* ignore */ }
+    return { error: `Backend error: ${detail}` };
+  }
+
+  const result = await response.json();
+  cache.set(key, { value: result, expires: Date.now() + CACHE_TTL_MS });
+  return result;
 }
 
-// Initialize the service
-new AIDetectionService();
+async function testConnection() {
+  const secret = await getSecret();
+  if (!secret) {
+    return { ok: false, error: 'No secret saved yet.' };
+  }
+  let response;
+  try {
+    response = await fetch(`${BACKEND_URL}/auth-check`, {
+      headers: { 'X-Extension-Auth': secret }
+    });
+  } catch (err) {
+    return { ok: false, error: `Cannot reach backend (${err.message}). Is the server running?` };
+  }
+  if (response.status === 401) return { ok: false, error: 'Secret rejected by backend.' };
+  if (!response.ok) return { ok: false, error: `Backend error: HTTP ${response.status}` };
+  const body = await response.json().catch(() => ({}));
+  return { ok: true, model: body.model };
+}
+
+async function getSecret() {
+  const result = await chrome.storage.sync.get(['backendSecret']);
+  return result.backendSecret || null;
+}
+
+async function hashKey(input) {
+  const data = new TextEncoder().encode(input);
+  const buf = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}

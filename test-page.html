@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>AI Text Detective — test page</title>
+  <style>
+    body { max-width: 720px; margin: 40px auto; padding: 0 16px; font: 16px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #1f2937; }
+    h1 { font-size: 22px; }
+    h2 { font-size: 16px; margin-top: 28px; color: #111827; }
+    .note { background: #f3f4f6; border-left: 3px solid #2563eb; padding: 10px 14px; font-size: 13px; color: #374151; }
+  </style>
+</head>
+<body>
+  <h1>AI Text Detective — Test Page</h1>
+
+  <div class="note">
+    Open the extension popup, click <strong>Scan this page</strong>, and the AI-style passages
+    below should be highlighted while the human-written ones should not.
+  </div>
+
+  <h2>Sample 1 — Human-written (personal, specific)</h2>
+  <p>
+    My dad taught me to fish on the Schuylkill river when I was nine. He had this beat-up
+    blue tackle box with a busted latch, and we'd sit on a rock by the bend near the
+    old paper mill until our hands smelled like nightcrawlers. I never caught much —
+    a few sunfish, one weirdly aggressive bass — but I remember the smell of damp leaves
+    more than the fish.
+  </p>
+
+  <h2>Sample 2 — AI-style (generic, templated)</h2>
+  <p>
+    In today's rapidly evolving digital landscape, leveraging cutting-edge solutions has
+    become more important than ever before. By harnessing the power of innovative
+    technologies, organizations can unlock unprecedented levels of efficiency and
+    productivity. Furthermore, it is essential to recognize that staying ahead of the
+    curve requires a proactive and forward-thinking approach to strategic planning.
+  </p>
+
+  <h2>Sample 3 — Human-written (opinionated, uneven)</h2>
+  <p>
+    Honestly, I think most "best practices" articles about software architecture are
+    just somebody's bad day rationalized into a methodology. You wrote a buggy service
+    once, refactored it, and now there's a Medium post titled "5 Patterns That Will
+    Transform Your Backend." Sure, dude. The patterns aren't wrong — they're just not
+    universal, and pretending they are wastes everyone's time.
+  </p>
+
+  <h2>Sample 4 — AI-style (overly hedged, listy)</h2>
+  <p>
+    There are several key benefits to adopting a microservices architecture. First and
+    foremost, microservices enable greater scalability by allowing individual components
+    to be scaled independently. Additionally, they promote flexibility, as teams can
+    develop, deploy, and maintain services autonomously. Moreover, this approach can
+    lead to improved fault isolation, ensuring that issues in one service do not
+    necessarily impact the entire system.
+  </p>
+
+  <h2>Sample 5 — Human-written (technical, casual)</h2>
+  <p>
+    The bug only repro'd on Safari 16.4 and only when the user's locale was set to
+    de-CH. Took me like four hours to figure out it was an Intl.NumberFormat issue —
+    Swiss German uses an apostrophe for thousands separators and our regex was
+    stripping them before parseFloat. Fix was a one-liner. Finding it was not.
+  </p>
+</body>
+</html>

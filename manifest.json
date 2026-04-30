@@ -1,22 +1,22 @@
 {
   "manifest_version": 3,
   "name": "AI Text Detective",
-  "version": "1.0.0",
-  "description": "Subtly detects and highlights AI-generated text on web pages",
+  "version": "1.1.0",
+  "description": "Detects and highlights AI-generated text on web pages.",
   "permissions": [
     "activeTab",
-    "storage",
-    "scripting"
+    "storage"
   ],
   "host_permissions": [
-    "http://127.0.0.1/*"
+    "http://127.0.0.1:*/*",
+    "http://localhost:*/*"
   ],
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
       "js": ["content.js"],
       "css": ["styles.css"],
-      "run_at": "document_end"
+      "run_at": "document_idle"
     }
   ],
   "background": {
@@ -24,6 +24,18 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "AI Text Detective"
+    "default_title": "AI Text Detective",
+    "default_icon": {
+      "16": "generated-icon.png",
+      "32": "generated-icon.png",
+      "48": "generated-icon.png",
+      "128": "generated-icon.png"
+    }
+  },
+  "icons": {
+    "16": "generated-icon.png",
+    "32": "generated-icon.png",
+    "48": "generated-icon.png",
+    "128": "generated-icon.png"
   }
 }
