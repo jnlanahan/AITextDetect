@@ -5,7 +5,8 @@
   "description": "Detects and highlights AI-generated text on web pages.",
   "permissions": [
     "activeTab",
-    "storage"
+    "storage",
+    "scripting"
   ],
   "host_permissions": [
     "http://127.0.0.1:*/*",

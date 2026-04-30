@@ -88,11 +88,10 @@ async function scanActiveTab() {
   }
 
   setStatus('Starting scan...', 'warn');
+  const message = { action: 'scanPage', sensitivity: els.sensitivity.value };
+
   try {
-    const response = await chrome.tabs.sendMessage(tab.id, {
-      action: 'scanPage',
-      sensitivity: els.sensitivity.value
-    });
+    const response = await sendToTabWithInjection(tab, message);
     if (!response) {
       setStatus('No response from page. Reload the tab and try again.', 'bad');
       return;
@@ -102,8 +101,36 @@ async function scanActiveTab() {
     }
     // The "scanFinished" message will set the final status on its own.
   } catch (err) {
-    setStatus(`Could not start scan: ${err.message}`, 'bad');
+    if (tab.url && tab.url.startsWith('file:')) {
+      setStatus('For file:// URLs, enable "Allow access to file URLs" on chrome://extensions for this extension, then reload.', 'bad');
+    } else {
+      setStatus(`Could not start scan: ${err.message}`, 'bad');
+    }
   }
+}
+
+// Tabs loaded before the extension was installed do not have content.js
+// injected. If the first sendMessage fails with "Receiving end does not
+// exist", inject content.js + styles.css programmatically and retry.
+async function sendToTabWithInjection(tab, message) {
+  try {
+    return await chrome.tabs.sendMessage(tab.id, message);
+  } catch (err) {
+    if (!/receiving end does not exist/i.test(err.message || '')) {
+      throw err;
+    }
+  }
+
+  await chrome.scripting.insertCSS({
+    target: { tabId: tab.id },
+    files: ['styles.css']
+  });
+  await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    files: ['content.js']
+  });
+
+  return chrome.tabs.sendMessage(tab.id, message);
 }
 
 async function clearActiveTab() {
@@ -112,9 +139,12 @@ async function clearActiveTab() {
   try {
     await chrome.tabs.sendMessage(tab.id, { action: 'clearHighlights' });
     setStatus('Highlights cleared.', 'good');
-  } catch (_) {
-    // Ignore — content script may not be loaded.
-    setStatus('No highlights to clear.', 'warn');
+  } catch (err) {
+    if (/receiving end does not exist/i.test(err.message || '')) {
+      setStatus('Nothing to clear (content script not loaded yet — scan first).', 'warn');
+    } else {
+      setStatus(`Could not clear: ${err.message}`, 'bad');
+    }
   }
 }
 
