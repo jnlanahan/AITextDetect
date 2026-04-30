@@ -121,6 +121,14 @@ async function sendToTabWithInjection(tab, message) {
     }
   }
 
+  if (!chrome.scripting || typeof chrome.scripting.executeScript !== 'function') {
+    throw new Error(
+      'The "scripting" permission is not active. Go to chrome://extensions/, ' +
+      'remove AI Text Detective, then click Load unpacked again to pick up the new manifest. ' +
+      'Or just reload the page you are trying to scan.'
+    );
+  }
+
   await chrome.scripting.insertCSS({
     target: { tabId: tab.id },
     files: ['styles.css']
